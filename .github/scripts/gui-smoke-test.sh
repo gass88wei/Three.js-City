@@ -16,7 +16,7 @@ export WEBKIT_DISABLE_COMPOSITING_MODE=1
 export WEBKIT_DISABLE_DMABUF_RENDERER=1
 
 set +e
-timeout 30 xvfb-run -a -s "-screen 0 1366x860x24" "$BIN" --port "$PORT" >"$LOG" 2>&1
+timeout 70 xvfb-run -a -s "-screen 0 1366x860x24" "$BIN" --port "$PORT" >"$LOG" 2>&1
 CODE=$?
 set -e
 

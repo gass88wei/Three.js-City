@@ -204,6 +204,11 @@ T3.Application = {
      */
     animate: function () {
         var delta = T3.Application.clock.getDelta();
+        // THREE.Clock 第一次 getDelta() 返回 0，而物理引擎 Ape 断言 delta > 0，
+        // 会导致首帧抛异常并跳过渲染，这里兜底成 1/60 秒
+        if (!(delta > 0)) {
+            delta = 1 / 60;
+        }
 
         // loop on request animation loop
         // - it has to be at the beginning of the function
