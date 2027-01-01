@@ -25,9 +25,14 @@ cat "$LOG"
 echo "--- 输出结束 ---"
 
 if grep -q "load-changed: FINISHED" "$LOG"; then
-  echo "窗口冒烟测试通过：页面加载完成"
-  exit 0
+  echo "页面已加载完成（load-changed: FINISHED）"
+  if grep -q "游戏世界已初始化完成" "$LOG"; then
+    echo "窗口冒烟测试通过：页面加载完成，游戏世界（world + car + renderer）初始化成功"
+    exit 0
+  fi
+  echo "窗口冒烟测试未通过：页面加载完成，但游戏世界未在超时时间内初始化"
+  exit 1
 fi
 
-echo "窗口冒烟测试未观察到页面加载完成（仅记录，不阻断发布）"
+echo "窗口冒烟测试未通过：未观察到页面加载完成（仅记录，不阻断发布）"
 exit 1
