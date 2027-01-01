@@ -43,6 +43,10 @@ T3.SoundLoader = (function () {
                 .load(queue[index].url, function (sound) {
                     sounds[queue[index].name] = sound;
                     execute(index + 1);
+                }, function () {
+                    // 某个音效解码失败（缺解码器/文件异常）时跳过，继续加载后面的资源
+                    console.warn('T3.SoundLoader: 音效加载失败，已跳过 ' + queue[index].url);
+                    execute(index + 1);
                 });
         }
     };

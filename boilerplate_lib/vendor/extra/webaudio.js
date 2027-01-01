@@ -719,6 +719,9 @@ WebAudio.Sound.prototype._loadAndDecodeSound	= function(url, onLoad, onError){
 			onError && onError();
 		});
 	};
+	request.onerror	= function() {
+		onError && onError();
+	};
 	// actually start the request
 	request.send();
 }

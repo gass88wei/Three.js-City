@@ -1,11 +1,10 @@
 #include "webkit.h"
 #include <gdk/gdkkeysyms.h>
 #include <jsc/jsc.h>
+#include <stdarg.h>
 #include <stdio.h>
 
-#define LOG_PREFIX "[three-city] "
-
-/* 注入到页面最前面：把页面里的 JS 报错/警告转发到原生 stderr，方便排错 */
+/* 注入到页面最前面：把页面里的 JS 报错转发到原生 stderr，并上报加载阶段与就绪状态 */
 static const gchar *JS_ERROR_REPORTER =
     "(function(){"
     "  function send(level, msg) {"
@@ -32,20 +31,46 @@ static const gchar *JS_ERROR_REPORTER =
     "      send('unhandledrejection', String(e.reason));"
     "    });"
     "    var readySent = false;"
-    "    function checkReady() {"
+    "    var lastStage = '';"
+    "    function poll() {"
     "      if (readySent) { return; }"
     "      try {"
     "        if (window.T3 && T3.Application && T3.Application.world && T3.Application.world.car && T3.Application.world.renderer) {"
     "          readySent = true;"
-    "          send('app', '游戏世界已初始化完成（world + car + renderer）');"
+    "          send('app', 'ready: 游戏世界已初始化完成（world + car + renderer）');"
     "          return;"
     "        }"
     "      } catch (e) {}"
-    "      setTimeout(checkReady, 1000);"
+    "      try {"
+    "        var el = document.getElementById('loading-text');"
+    "        var stage = el ? (el.textContent || '').replace(/^\\s+|\\s+$/g, '') : '';"
+    "        if (stage && stage !== lastStage) { lastStage = stage; send('stage', '加载阶段: ' + stage); }"
+    "      } catch (e) {}"
+    "      setTimeout(poll, 1000);"
     "    }"
-    "    window.addEventListener('load', function () { setTimeout(checkReady, 500); });"
+    "    window.addEventListener('load', function () { setTimeout(poll, 500); });"
     "  } catch (e) {}"
     "})();";
+
+static void log_msg(const char *fmt, ...) {
+    GDateTime *now = g_date_time_new_now_local();
+    gchar *ts = NULL;
+    if (now != NULL) {
+        ts = g_date_time_format(now, "%H:%M:%S");
+    }
+    fprintf(stderr, "%s [three-city] ", ts != NULL ? ts : "");
+    va_list args;
+    va_start(args, fmt);
+    vfprintf(stderr, fmt, args);
+    va_end(args);
+    fprintf(stderr, "\n");
+    if (ts != NULL) {
+        g_free(ts);
+    }
+    if (now != NULL) {
+        g_date_time_unref(now);
+    }
+}
 
 static void on_script_message(WebKitUserContentManager *manager,
                               WebKitJavascriptResult *result,
@@ -58,7 +83,7 @@ static void on_script_message(WebKitUserContentManager *manager,
     JSCValue *value = webkit_javascript_result_get_js_value(result);
     if (value != NULL && jsc_value_is_string(value)) {
         gchar *text = jsc_value_to_string(value);
-        fprintf(stderr, LOG_PREFIX "[js] %s\n", text);
+        log_msg("[js] %s", text);
         g_free(text);
     }
 }
@@ -79,7 +104,7 @@ static gboolean on_permission_request(WebKitWebView *web_view,
     (void)web_view;
     (void)user_data;
     if (WEBKIT_IS_USER_MEDIA_PERMISSION_REQUEST(request)) {
-        fprintf(stderr, LOG_PREFIX "已允许摄像头/麦克风访问\n");
+        log_msg("已允许摄像头/麦克风访问");
         webkit_permission_request_allow(request);
     } else {
         webkit_permission_request_deny(request);
@@ -143,7 +168,7 @@ static gboolean on_decide_policy(WebKitWebView *web_view,
                         g_str_has_prefix(uri, "about:"))) {
         return FALSE;
     }
-    fprintf(stderr, LOG_PREFIX "已拦截外部跳转: %s\n", uri != NULL ? uri : "(null)");
+    log_msg("已拦截外部跳转: %s", uri != NULL ? uri : "(null)");
     webkit_policy_decision_ignore(decision);
     return TRUE;
 }
@@ -156,7 +181,7 @@ static gboolean on_load_failed(WebKitWebView *web_view,
     (void)web_view;
     (void)load_event;
     (void)user_data;
-    fprintf(stderr, LOG_PREFIX "页面加载失败: %s (%s)\n",
+    log_msg("页面加载失败: %s (%s)",
             failing_uri != NULL ? failing_uri : "?",
             error != NULL ? error->message : "unknown");
     return FALSE;
@@ -170,13 +195,13 @@ static void on_load_changed(WebKitWebView *web_view,
     static const char *names[] = {"STARTED", "REDIRECTED", "COMMITTED", "FINISHED"};
     int idx = (int)load_event;
     if (idx >= 0 && idx <= 3) {
-        fprintf(stderr, LOG_PREFIX "load-changed: %s\n", names[idx]);
+        log_msg("load-changed: %s", names[idx]);
     }
 }
 
 static gboolean reload_timeout(gpointer data) {
     WebKitWebView *web_view = WEBKIT_WEB_VIEW(data);
-    fprintf(stderr, LOG_PREFIX "正在重新加载页面\n");
+    log_msg("正在重新加载页面");
     webkit_web_view_reload(web_view);
     g_object_unref(web_view);
     return G_SOURCE_REMOVE;
@@ -187,7 +212,7 @@ static void on_web_process_terminated(WebKitWebView *web_view,
                                       WebKitWebProcessTerminationReason reason,
                                       gpointer user_data) {
     (void)user_data;
-    fprintf(stderr, LOG_PREFIX "渲染进程异常退出 (reason=%d)，2 秒后自动恢复\n", (int)reason);
+    log_msg("渲染进程异常退出 (reason=%d)，2 秒后自动恢复", (int)reason);
     g_timeout_add_seconds(2, reload_timeout, g_object_ref(web_view));
 }
 
@@ -201,7 +226,7 @@ int launch_window(const char *url, const char *title, int width, int height, gbo
     int argc = 0;
     char **argv = NULL;
     if (!gtk_init_check(&argc, &argv)) {
-        fprintf(stderr, LOG_PREFIX "gtk_init_check 失败：没有可用的图形显示\n");
+        fprintf(stderr, "[three-city] gtk_init_check 失败：没有可用的图形显示\n");
         return 1;
     }
 
@@ -231,6 +256,7 @@ int launch_window(const char *url, const char *title, int width, int height, gbo
     WebKitWebView *web_view =
         WEBKIT_WEB_VIEW(webkit_web_view_new_with_user_content_manager(content_manager));
     g_object_unref(content_manager);
+
     WebKitSettings *settings = webkit_web_view_get_settings(web_view);
     webkit_settings_set_enable_webgl(settings, TRUE);
     webkit_settings_set_enable_webaudio(settings, TRUE);
