@@ -74,10 +74,10 @@ angularT3.controller('Main', function ($scope) {
     // motion detection
     $scope.motions = [{
         data: 'MotionDetection',
-        name: 'PixelDiff'
+        name: '像素差分'
     }, {
         data: 'MotionDetectionHeadTrackr',
-        name: 'Headtrackr'
+        name: '人脸追踪'
     }];
     $scope.activeMotion = null;
     $scope.activateMotion = function (motion) {
@@ -110,9 +110,8 @@ angularT3.controller('Main', function ($scope) {
     $scope.toggleNavBar = function () {
         $scope.navBarVisible = !$scope.navBarVisible;
     };
-    $scope.cameraTooltip = "Orbit and pan freely with your mouse, if you want to save your " +
-        "current view click on this button";
+    $scope.cameraTooltip = "用鼠标自由旋转和拖拽视角；想保存当前视角时，点击此按钮";
 
     // loading
-    $scope.loading = 'Loading Textures';
+    $scope.loading = '正在加载纹理';
 });

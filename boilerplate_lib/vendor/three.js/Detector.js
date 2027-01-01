@@ -4,7 +4,8 @@ var Detector={
 	canvas:!!window.CanvasRenderingContext2D,
 	webgl:(function(){
 		try{
-			return!!window.WebGLRenderingContext&&!!document.createElement('canvas').getContext('experimental-webgl');
+			var canvas=document.createElement('canvas');
+			return!!window.WebGLRenderingContext&&(!!canvas.getContext('webgl')||!!canvas.getContext('experimental-webgl'));
 		}
 		catch(e){
 			return false;
@@ -24,7 +25,7 @@ var Detector={
 		element.style.width='400px';
 		element.style.margin='5em auto 0';
 		if(!this.webgl){
-			element.innerHTML=window.WebGLRenderingContext?['Your graphics card does not seem to support <a href="http://khronos.org/webgl/wiki/Getting_a_WebGL_Implementation" style="color:#000">WebGL</a>.<br />','Find out how to get it <a href="http://get.webgl.org/" style="color:#000">here</a>.'].join('\n'):['Your browser does not seem to support <a href="http://khronos.org/webgl/wiki/Getting_a_WebGL_Implementation" style="color:#000">WebGL</a>.<br/>','Find out how to get it <a href="http://get.webgl.org/" style="color:#000">here</a>.'].join('\n');
+			element.innerHTML=window.WebGLRenderingContext?['你的显卡或驱动似乎不支持 <a href="http://khronos.org/webgl/wiki/Getting_a_WebGL_Implementation" style="color:#000">WebGL</a>。<br />','请参考 <a href="http://get.webgl.org/" style="color:#000">这里</a> 了解如何启用 WebGL。'].join('\n'):['当前运行环境似乎不支持 <a href="http://khronos.org/webgl/wiki/Getting_a_WebGL_Implementation" style="color:#000">WebGL</a>。<br/>','请参考 <a href="http://get.webgl.org/" style="color:#000">这里</a> 了解如何启用 WebGL。'].join('\n');
 		}
 	return element;
 	},

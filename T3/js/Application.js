@@ -223,14 +223,14 @@ T3.Application = {
 
     initDatGui: function () {
         var gui = this.datGUI;
-        var folder = gui.addFolder('World');
+        var folder = gui.addFolder('世界');
 
         folder
             .add(T3.ObjectManager.get('directional-light-3'), 'shadowCameraVisible')
-            .name('Shadow camera');
+            .name('阴影相机');
         folder
             .add(scene.fog, 'visible')
-            .name('Fog visibility')
+            .name('雾效')
             .onFinishChange(this.toggleFogStatus);
         return this;
     },
@@ -311,10 +311,10 @@ T3.Application = {
     var scope = angular.element($('body')).scope();
     T3.AssetLoader.load(function () {
         scope = angular.element($('body')).scope();
-        scope.$apply(function () { scope.loading = 'Loading Sounds'; });
+        scope.$apply(function () { scope.loading = '正在加载音效'; });
         T3.SoundLoader.load(function () {
             scope = angular.element($('body')).scope();
-            scope.$apply(function () { scope.loading = 'Generating City'; });
+            scope.$apply(function () { scope.loading = '正在生成城市'; });
             setTimeout (function () {
                 T3.Application.launch();
             }, 10);

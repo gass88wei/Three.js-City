@@ -129,10 +129,10 @@
             }
 
             function initDatGui(gui) {
-                var folder = gui.addFolder('Music');
+                var folder = gui.addFolder('音乐');
                 folder
                     .add(options, 'enabled')
-                    .name('Enabled')
+                    .name('启用')
                     .onFinishChange(function (value) {
                         if (value) {
                             music = T3.SoundLoader.playSound('music-1');
@@ -142,13 +142,13 @@
                     });
                 folder
                     .add(options, 'loop')
-                    .name('Loop')
+                    .name('循环')
                     .onChange(function (value) {
                         music.node.loop = value;
                     });
                 folder
                     .add(options, 'volume', 0, 1)
-                    .name('Volume')
+                    .name('音量')
                     .onChange(function (value) {
                         music.volume(value);
                     });
@@ -456,11 +456,11 @@
             particleSystem = new THREE.ParticleSystem(geometry, material);
             particleSystem.initDatGui = function(gui) {
                 var me = this,
-                    folder = gui.addFolder('Lamps');
+                    folder = gui.addFolder('路灯光晕');
 
                 folder
                     .add(me, 'visible')
-                    .name('Visible')
+                    .name('显示')
                     .onFinishChange(function (value) {
                         me.visible = value;
                     });
@@ -518,11 +518,11 @@
             }
 
             function initDatGui(gui) {
-                var folder = gui.addFolder('Wires');
+                var folder = gui.addFolder('电线');
 
                 folder
                     .add({visible: true}, 'visible')
-                    .name('Visible')
+                    .name('显示')
                     .onChange(function (value) {
                         var len = wires.length;
                         while (len--) {
@@ -672,20 +672,20 @@
 
             // dat.gui
             function initDatGui(gui) {
-                var out = gui.addFolder('Postprocessing'),
+                var out = gui.addFolder('后期处理'),
                     controller,
                     $dom;
 
                 //<debug>
                 // copy shader
-                var radialShaderFolder = out.addFolder('Radial Blur');
+                var radialShaderFolder = out.addFolder('径向模糊');
                 radialShaderFolder
                     .add(radialShader, 'enabled')
-                    .name('Enabled');
+                    .name('启用');
 
                 controller = radialShaderFolder
                     .add(radialShader.uniforms.sampleDist, 'value', 0.0, 1.0)
-                    .name('Distance (Read only)')
+                    .name('距离（只读）')
                     .listen();
                 radialShader.maxStrength = 1.5;
                 $dom = $(controller.domElement);
@@ -696,10 +696,10 @@
 
                 radialShaderFolder
                     .add(radialShader, 'maxStrength', 0.0, 4.0)
-                    .name('Strength');
+                    .name('强度');
 //                radialShaderFolder
 //                    .add(radialShader.uniforms.sampleStrength, 'value', 0.0, 5.0)
-//                    .name('Strength');
+//                    .name('强度');
                 //</debug>
             }
             initDatGui(T3.Application.datGUI);

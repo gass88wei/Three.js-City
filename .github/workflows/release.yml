@@ -1,0 +1,142 @@
+name: 构建并发布桌面版
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: three-city-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: 构建 / 验证 / 出包 / 发布
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装系统依赖（GTK3 + WebKitGTK 4.1）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev pkg-config
+
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      - name: 计算版本号
+        id: ver
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+          echo "--- 版本信息 ---"
+          cat "$GITHUB_OUTPUT"
+
+      - name: 静态检查
+        run: |
+          go vet ./...
+
+      - name: 编译
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags "-s -w -X main.version=${{ steps.ver.outputs.version }}" -o dist/three-city .
+          file dist/three-city
+          ./dist/three-city --version
+
+      - name: 冒烟测试（内嵌资源与本地服务）
+        run: bash .github/scripts/smoke-test.sh dist/three-city
+
+      - name: 窗口启动冒烟测试（Xvfb，失败不阻断发布）
+        continue-on-error: true
+        run: bash .github/scripts/gui-smoke-test.sh dist/three-city
+
+      - name: 打包
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.ver.outputs.version }}"
+          NAME="three-city-${VERSION}-linux-x86_64"
+          mkdir -p "dist/${NAME}"
+          mv dist/three-city "dist/${NAME}/three-city"
+          cp README-zh.md "dist/${NAME}/README.md"
+          cp License "dist/${NAME}/License"
+          cp .github/desktop/install.sh "dist/${NAME}/install.sh"
+          chmod +x "dist/${NAME}/install.sh" "dist/${NAME}/three-city"
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+          (cd dist && sha256sum "${NAME}.tar.gz" > SHA256SUMS)
+          echo "--- 产物 ---"
+          ls -lh dist
+          cat dist/SHA256SUMS
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: three-city-${{ steps.ver.outputs.version }}-linux-x86_64
+          path: |
+            dist/three-city-*-linux-x86_64.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 发布到 GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="three-city-${VERSION}-linux-x86_64"
+          cat > /tmp/release-notes.md <<EOF
+          ## 城市驾驶 ${TAG}
+
+          GTK3 + WebKitGTK 4.1 原生窗口版。界面与调节面板已中文化，全部游戏资源内嵌在单个可执行文件里：不依赖浏览器，打开即玩。
+
+          ### 本版内容
+          - 原生窗口启动器（Go + WebKitGTK），内嵌全部资源并自动起本地静态服务
+          - 中文化：工具栏、加载提示、dat.GUI 全部分组与标签
+          - 移除失效的 Bootstrap CDN 与 Google Analytics，改为本地样式，离线可玩
+          - 体感驾驶兼容现代 WebKit（\`getUserMedia\` / \`srcObject\` 兼容垫片）
+          - \`F11\` 切换全屏，\`Esc\` 退出全屏；\`WASD\` 开车；网页内按 \`f\` 进入全屏
+          - 渲染进程意外退出会自动重载
+
+          ### 运行环境
+          - Linux x86_64，需要 WebKitGTK 4.1 与 GTK3 运行库
+            - Ubuntu / Debian：\`sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0\`
+            - 其他发行版请确认已装 \`webkit2gtk-4.1\` 与 \`gtk+-3.0\`
+
+          ### 解压即用
+          \`\`\`bash
+          tar -xzf ${NAME}.tar.gz
+          cd ${NAME}
+          ./three-city          # 直接运行
+          ./install.sh          # 可选：装进应用菜单（~/.local/bin + .desktop）
+          \`\`\`
+
+          校验文件：\`sha256sum -c SHA256SUMS\`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，更新产物与说明"
+            gh release upload "$TAG" "dist/${NAME}.tar.gz" dist/SHA256SUMS --clobber
+            gh release edit "$TAG" --title "城市驾驶 ${TAG}" --notes-file /tmp/release-notes.md
+          else
+            echo "创建 Release $TAG"
+            gh release create "$TAG" "dist/${NAME}.tar.gz" dist/SHA256SUMS \
+              --title "城市驾驶 ${TAG}" --notes-file /tmp/release-notes.md --verify-tag
+          fi
+          gh release view "$TAG" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'

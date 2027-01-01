@@ -129,3 +129,7 @@ Network Trash Folder
 Temporary Items
 .apdisk
 
+
+### Desktop build ###
+/dist/
+/three-city
