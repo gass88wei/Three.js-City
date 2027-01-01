@@ -14,6 +14,7 @@ static const gchar *JS_ERROR_REPORTER =
     "      }"
     "    } catch (e) {}"
     "  }"
+    "  window.__t3mark = function (label) { send('mark', label); };"
     "  try {"
     "    var origError = console.error;"
     "    console.error = function () {"

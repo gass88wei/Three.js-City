@@ -90,3 +90,13 @@ T3.assert = function (condition) {
         throw new Error('Assertion failed');
     }
 };
+
+/**
+ * 诊断标记：原生壳注入了 window.__t3mark 时把关键启动阶段上报到 stderr，
+ * 方便在 CI/无头环境定位卡在哪一步；在普通浏览器里是空操作。
+ */
+T3.mark = function (label) {
+    if (typeof window.__t3mark === 'function') {
+        window.__t3mark(label);
+    }
+};

@@ -70,10 +70,12 @@
                 gridSize = 5,
                 freeSpace;
 
+            T3.mark('world: 开始初始化');
             // some good music O:
             me.initMusic();
             // put the scene in a huge cube
             me.initSkyBox();
+            T3.mark('world: 天空盒完成');
 
             // cameras used for the world
             me.initCameras();
@@ -85,8 +87,10 @@
             me.createRoads(freeSpace);
             me.createLampParticles();
             me.createLampWires();
+            T3.mark('world: 城市与道路完成');
             // car
             me.createCar();
+            T3.mark('world: 车辆完成');
             // rain!
 //            me.createRain();
 
@@ -95,6 +99,7 @@
 
             // postprocessing
             me.initPostprocessing();
+            T3.mark('world: 后期处理完成');
         },
 
         /**

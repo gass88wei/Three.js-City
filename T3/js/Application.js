@@ -242,12 +242,14 @@ T3.Application = {
 
     /************** LAUNCHER *************/
     launch: function () {
-
+        var me = this;
+        T3.mark('launch: 开始');
         // init the world
         this.createRender()
             .createScene()
             .createSceneLights()
             .initDatGui();
+        T3.mark('launch: 渲染器与场景就绪');
 
         this.initHelpers();
 
@@ -258,11 +260,13 @@ T3.Application = {
 
         // inits the world controller
         this.initController();
+        T3.mark('launch: 世界控制器就绪');
 
         $('#loader').fadeOut(3000);
 
         // animate the world and the scene
         this.animate();
+        T3.mark('launch: 进入动画循环');
     }
 };
 
